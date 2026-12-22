@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>宿泊の早割比較計算機（ポートフォリオ）</title>
+<meta name="description" content="日付と条件から宿泊料金を計算し、早割プランと通常プランを比較表示するデモです。データはすべて架空です。">
+<link rel="icon" href="data:,">
+<style>
+  /* ページの外枠。計算機の見た目には使わない */
+  body { margin: 0; background: linear-gradient(#d8f1fb, #fff8ec 320px) #fff8ec; color: #3b2f2a; font-family: system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", sans-serif; line-height: 1.7; }
+  .page { max-width: 840px; margin: 0 auto; padding: 24px 16px 48px; }
+  .page-title { margin: 0 0 8px; font-size: 1.375rem; line-height: 1.4; }
+  .page-note { display: inline-block; font-size: 0.875rem; font-weight: 400; }
+  .page-lead { margin: 0 0 20px; font-size: 0.9375rem; }
+</style>
+</head>
+<body>
+<main class="page">
+<h1 class="page-title">宿泊の早割比較計算機<span class="page-note">（ポートフォリオ）</span></h1>
+<p class="page-lead">宿泊日と条件を選ぶと、早割プランと通常プランの料金をその場で比べられます。宿・料金・キャンペーンはすべて架空です。</p>
+
+<!-- ▼▼▼ WordPress のカスタムHTMLブロックには、ここから貼り付ける ▼▼▼ -->
+<div class="ebc">
+<script>
+(function () {
+  // ==================================================
+  // 設定欄: 料金・期間・文言はここだけを書き換える
+  // ==================================================
+  const EBC_CONFIG = {
+    // 料金を確認した日（画面の「〇年〇月〇日時点」）
+    updatedAt: "2026-12-22",
+    roomTypes: [
+      { id: "japanese", label: "和室" },
+      { id: "western",  label: "洋室" }
+    ],
+    meals: [
+      { id: "none",      label: "素泊まり" },
+      { id: "breakfast", label: "朝食付き" }
+    ],
+    // 1人1泊の基本料金（部屋タイプ x 食事）
+    baseRates: {
+      japanese: { none: 9000, breakfast: 10500 },
+      western:  { none: 8500, breakfast: 10000 }
+    },
+    // 両方のプランに効く割引（0.10 = 10%引き）。rate を 0 にするとその割引はなくなる
+    childDiscount:    { rate: 0.50 },                // 子ども。大人の料金から割り引く
+    groupDiscount:    { fromPerson: 3, rate: 0.10 }, // 大人の3人目から、基本料金を割り引く
+    longStayDiscount: { fromNight: 3,  rate: 0.10 }, // 3泊目から、全員の基本料金を割り引く
+    // 早割の段階。日数の大きい順に並べる（0.20 = 20%引き）
+    earlyTiers: [
+      { daysBefore: 60, rate: 0.20 },
+      { daysBefore: 30, rate: 0.10 }
+    ],
+    // 繁忙期。泊まる夜がこの期間に入ると、大人1人1泊につき加算
+    peakSeasons: [
+      { label: "年末年始", start: "2026-12-28", end: "2027-01-03", surcharge: 3000 },
+      { label: "春休み",   start: "2027-03-20", end: "2027-04-05", surcharge: 1500 }
+    ],
+    // キャンペーン。予約する日（今日）がこの期間なら早割の割引率に上乗せ
+    campaigns: [
+      { name: "冬の早割キャンペーン", start: "2027-01-06", end: "2027-02-28", extraRate: 0.05 }
+    ],
+    plans: {
+      early:   { label: "早割プラン", notes: ["キャンセル不可"], url: "#" },
+      regular: { label: "通常プラン", notes: ["前日までキャンセル無料"], url: "#" }
+    }
+  };
+  // ================= 設定欄はここまで =================
+
+  document.currentScript.closest(".ebc").ebcConfig = EBC_CONFIG;
+})();
+</script>
+<style>
+.ebc { container: ebc / inline-size; box-sizing: border-box; width: 100%; color: #3b2f2a; font-family: system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", sans-serif; font-size: 16px; line-height: 1.6; text-align: left; }
+.ebc *, .ebc *::before, .ebc *::after { box-sizing: border-box; }
+.ebc [hidden] { display: none !important; }
+.ebc .ebc-panel { padding: 24px 16px; border: 0; border-radius: 12px; background: #fff; }
+.ebc .ebc-unavailable { margin: 0; padding: 32px 16px; border: 1px solid #f0dfc8; border-radius: 12px; background: #fff; text-align: center; }
+.ebc .ebc-head { margin: 0 0 20px; }
+.ebc .ebc-hotel { margin: 0; color: #6f5a4e; font-size: 14px; }
+.ebc .ebc-title { margin: 0; padding: 0; border: 0; background: none; color: #3b2f2a; font-size: 22px; font-weight: 700; line-height: 1.4; }
+.ebc .ebc-campaign { margin: -12px 0 20px; color: #8a4600; font-size: 14px; font-weight: 700; }
+.ebc .ebc-form { display: grid; gap: 16px; }
+.ebc .ebc-field { display: block; min-width: 0; margin: 0; padding: 0; border: 0; background: none; text-transform: none; }
+.ebc .ebc-label { display: block; float: none; width: auto; margin: 0 0 6px; padding: 0; border: 0; background: none; color: #3b2f2a; font-size: 14px; font-weight: 700; text-transform: none; }
+.ebc .ebc-date { display: block; width: 100%; min-width: 0; max-width: 100%; height: 48px; margin: 0; padding: 0 12px; border: 1px solid #d5c5b1; border-radius: 8px; background: #fff; color: #3b2f2a; font: inherit; -webkit-appearance: none; appearance: none; }
+.ebc .ebc-date:focus { border-color: #2ba9da; outline: 0; box-shadow: 0 0 0 1px #2ba9da; }
+.ebc .ebc-booking { margin: 6px 0 0; color: #6f5a4e; font-size: 13px; }
+.ebc .ebc-options { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.ebc .ebc-option { position: relative; display: block; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.ebc .ebc-radio { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ebc .ebc-option-text { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 4px; border: 1px solid #d5c5b1; border-radius: 8px; background: #fff; color: #3b2f2a; font-size: 16px; font-weight: 400; }
+.ebc .ebc-radio:checked + .ebc-option-text { border-color: #2ba9da; background: #6fd0f2; color: #0b3d54; font-weight: 700; }
+.ebc .ebc-radio:focus-visible + .ebc-option-text, .ebc .ebc-book:focus-visible, .ebc .ebc-button:focus-visible, .ebc .ebc-link:focus-visible { outline: 3px solid #0b3d54; outline-offset: 2px; }
+.ebc .ebc-summary { margin: 24px 0 8px; padding: 12px; border-radius: 8px; background: #fff9d9; color: #3b2f2a; font-size: 17px; font-weight: 700; line-height: 1.5; text-align: center; }
+.ebc .ebc-saving { display: inline-block; margin: 0 4px; color: #0a6e99; font-size: 34px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ebc .ebc-plans { display: grid; gap: 16px; }
+.ebc .ebc-plan { display: flex; flex-direction: column; min-width: 0; padding: 16px; border: 1px solid #eadfce; border-radius: 12px; background: #fff; }
+.ebc .ebc-plan-best { border-color: #ff9466; }
+.ebc .ebc-plan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+.ebc .ebc-plan-name { margin: 0; padding: 0; border: 0; background: none; color: #3b2f2a; font-size: 17px; font-weight: 700; line-height: 1.4; }
+.ebc .ebc-badge { flex: none; color: #c93a14; font-size: 14px; font-weight: 700; }
+.ebc .ebc-total { margin: 4px 0 12px; color: #3b2f2a; font-size: 30px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.ebc .ebc-closed { margin: 12px 0; font-weight: 700; }
+.ebc .ebc-items { flex: 1; margin: 0 0 16px; padding: 0; list-style: none; }
+.ebc .ebc-item { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 4px 0; border: 0; font-size: 14px; list-style: none; }
+.ebc .ebc-item-detail { display: block; color: #6f5a4e; font-size: 12px; }
+.ebc .ebc-item-amount { flex: none; font-variant-numeric: tabular-nums; }
+.ebc .ebc-book { display: block; padding: 12px; border: 1px solid #2ba9da; border-radius: 8px; background: #fff; color: #0a6e99; font-size: 16px; font-weight: 700; text-align: center; text-decoration: none; }
+.ebc .ebc-plan-best .ebc-book { border-color: #ff9466; background: #ff9466; color: #4a1c08; }
+.ebc .ebc-notes { margin: 16px 0 0; padding: 0; color: #6f5a4e; font-size: 13px; list-style: none; }
+.ebc .ebc-note { margin: 0; padding: 0; list-style: none; }
+.ebc .ebc-demo { margin: 16px 0 0; padding: 16px; border: 0; background: none; }
+.ebc .ebc-demo-help { margin: 8px 0; color: #6f5a4e; font-size: 13px; }
+.ebc .ebc-button { min-height: 44px; margin: 0; padding: 0 16px; border: 1px solid #d5c5b1; border-radius: 8px; background: #fff; color: #3b2f2a; font: inherit; font-size: 14px; cursor: pointer; }
+.ebc .ebc-rules-open { margin: 0 0 16px; text-align: center; }
+.ebc .ebc-link { min-height: 44px; margin: 0; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: #0a6e99; font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ebc .ebc-dialog { width: calc(100% - 32px); max-width: 560px; max-height: calc(100vh - 48px); margin: auto; padding: 0 20px 20px; overflow: auto; overscroll-behavior: contain; border: 0; border-radius: 12px; background: #fff; color: #3b2f2a; }
+.ebc .ebc-dialog::backdrop { background: rgba(59, 47, 42, 0.5); }
+.ebc .ebc-dialog-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; background: #fff; }
+.ebc .ebc-dialog-title { margin: 0; padding: 0; border: 0; background: none; color: #3b2f2a; font-size: 19px; font-weight: 700; line-height: 1.4; }
+.ebc .ebc-rules-heading { margin: 16px 0 4px; padding: 0; border: 0; background: none; color: #0a6e99; font-size: 14px; font-weight: 700; line-height: 1.6; }
+.ebc .ebc-rules { margin: 0; padding: 0; list-style: none; }
+.ebc .ebc-rule { margin: 0; padding: 4px 0; border: 0; font-size: 14px; list-style: none; }
+.ebc .ebc-rule-title { display: block; font-weight: 700; }
+.ebc .ebc-rules-note { margin: 12px 0 0; color: #6f5a4e; font-size: 13px; }
+.ebc .ebc-date, .ebc .ebc-option-text, .ebc .ebc-book, .ebc .ebc-button { transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s; }
+/* マウスを使う端末だけ。スマホではタップ後に強調が残るため付けない */
+@media (hover: hover) {
+  .ebc .ebc-option:hover .ebc-radio:not(:checked) + .ebc-option-text, .ebc .ebc-button:hover, .ebc .ebc-book:hover { border-color: #2ba9da; background: #e0f5fd; color: #0b3d54; box-shadow: 0 0 0 1px #2ba9da; }
+  .ebc .ebc-date:hover { border-color: #2ba9da; box-shadow: 0 0 0 1px #2ba9da; }
+  .ebc .ebc-link:hover { background: #e0f5fd; }
+  .ebc .ebc-plan-best .ebc-book:hover { border-color: #e8652f; background: #ffab85; color: #4a1c08; box-shadow: 0 0 0 1px #e8652f; }
+}
+@container ebc (min-width: 600px) {
+  .ebc .ebc-panel { padding: 32px; }
+  .ebc .ebc-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ebc .ebc-plans { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+</style>
+<p class="ebc-unavailable">ただいま準備中です</p>
+<div class="ebc-app" hidden>
+<div class="ebc-panel">
+<div class="ebc-head">
+<p class="ebc-hotel">海辺の宿 サンプル荘</p>
+<h2 class="ebc-title">早割と通常プラン、どちらがお得？</h2>
+</div>
+<p class="ebc-campaign" hidden></p>
+<div class="ebc-form">
+<div class="ebc-field"><label class="ebc-field"><span class="ebc-label">宿泊日</span><input class="ebc-date" type="date" autocomplete="off" data-ebc="stayDate"></label><p class="ebc-booking" data-ebc="booking"></p></div>
+<fieldset class="ebc-field"><legend class="ebc-label">泊数</legend><div class="ebc-options" data-ebc="nights"></div></fieldset>
+<fieldset class="ebc-field"><legend class="ebc-label">部屋タイプ</legend><div class="ebc-options" data-ebc="roomType"></div></fieldset>
+<fieldset class="ebc-field"><legend class="ebc-label">食事</legend><div class="ebc-options" data-ebc="meal"></div></fieldset>
+<fieldset class="ebc-field"><legend class="ebc-label">大人（人）</legend><div class="ebc-options" data-ebc="adults"></div></fieldset>
+<fieldset class="ebc-field"><legend class="ebc-label">子ども（人）</legend><div class="ebc-options" data-ebc="children"></div></fieldset>
+</div>
+<p class="ebc-summary" aria-live="polite"></p>
+<p class="ebc-rules-open"><button class="ebc-link" type="button" data-ebc="rulesOpen">割引の条件を見る</button></p>
+<div class="ebc-plans"></div>
+<ul class="ebc-notes">
+<li class="ebc-note">デモ用の架空データです</li>
+<li class="ebc-note">料金は税込・1室あたりの合計です</li>
+<li class="ebc-note" data-ebc="updatedAt"></li>
+</ul>
+</div>
+<dialog class="ebc-dialog" aria-label="割引の条件">
+<div class="ebc-dialog-head"><h3 class="ebc-dialog-title">割引の条件</h3><button class="ebc-button" type="button" data-ebc="rulesClose">閉じる</button></div>
+<div data-ebc="rules"></div>
+<p class="ebc-rules-note">早割とキャンペーンの割引は、ほかの割引と加算をすべて計算した後の合計に適用します。</p>
+</dialog>
+<!-- デモ用の欄 ここから（本番では「ここまで」の行まで削除する） -->
+<div class="ebc-demo">
+<label class="ebc-field"><span class="ebc-label">デモ用: 今日の日付を変えて試す</span><input class="ebc-date" type="date" autocomplete="off" data-ebc="demoToday"></label>
+<p class="ebc-demo-help">早割の段階やキャンペーンが、日付で自動的に切り替わる様子を確かめられます。<span data-ebc="demoHint"></span></p>
+<button class="ebc-button" type="button" data-ebc="demoReset">実際の今日に戻す</button>
+</div>
+<!-- デモ用の欄 ここまで -->
+</div>
+</div>
+<script>
+(function () {
+  "use strict";
+  // 注: WordPress は記事内の「アンド記号」を別の文字に書き換えることがあるため、このコードでは使わない
+
+  // === 計算ここから ===
+  // 日付は "YYYY-MM-DD" の文字列で扱い、計算するときだけ通し日数に直す（時差の影響を受けない）
+  function parseDate(value) {
+    if (typeof value !== "string") return null;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!m) return null;
+    const time = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    // 2月30日のような実在しない日付は、変換すると別の日になるので見分けられる
+    return new Date(time).toISOString().slice(0, 10) === value ? time / 86400000 : null;
+  }
+
+  function addDays(date, days) {
+    return new Date((parseDate(date) + days) * 86400000).toISOString().slice(0, 10);
+  }
+
+  function daysBetween(from, to) {
+    return parseDate(to) - parseDate(from);
+  }
+
+  function todayInJst(now) {
+    const parts = {};
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit"
+    }).formatToParts(now).forEach(function (p) { parts[p.type] = p.value; });
+    return parts.year + "-" + parts.month + "-" + parts.day;
+  }
+
+  function isWithin(date, period) {
+    return daysBetween(period.start, date) >= 0 ? daysBetween(date, period.end) >= 0 : false;
+  }
+
+  // 期間が重なったときは、key の値が大きい1つだけを使う
+  function pickActive(periods, date, key) {
+    return periods.reduce(function (best, p) {
+      if (!isWithin(date, p)) return best;
+      if (best === null) return p;
+      return p[key] > best[key] ? p : best;
+    }, null);
+  }
+
+  // 小数のまま計算すると1円ずれることがあるため、割引率は1万分率の整数に直す
+  function toBasisPoints(rate) {
+    return Math.round(rate * 10000);
+  }
+
+  function discounted(amount, basisPoints) {
+    return Math.floor(amount * (10000 - basisPoints) / 10000);
+  }
+
+  // 割り引く金額
+  function cut(amount, basisPoints) {
+    return amount - discounted(amount, basisPoints);
+  }
+
+  function percent(rate) {
+    return toBasisPoints(rate) / 100 + "%";
+  }
+
+  function yen(amount) {
+    return amount.toLocaleString("ja-JP") + "円";
+  }
+
+  function formatDate(date) {
+    const p = date.split("-").map(Number);
+    return p[0] + "年" + p[1] + "月" + p[2] + "日";
+  }
+
+  function formatRange(period) {
+    return formatDate(period.start) + "〜" + formatDate(period.end);
+  }
+
+  // 予約日（今日）と、宿泊日まで何日あるか
+  function describeBooking(today, stayDate) {
+    const text = "予約日: " + formatDate(today);
+    const days = parseDate(stayDate) === null ? -1 : daysBetween(today, stayDate);
+    if (days < 0) return text;
+    return text + "（宿泊日の" + (days === 0 ? "当日" : days + "日前") + "）";
+  }
+
+  function noteItems(plan) {
+    return plan.notes.map(function (note) { return { label: note }; });
+  }
+
+  function calculate(config, input) {
+    const campaign = pickActive(config.campaigns, input.today, "extraRate");
+    if (parseDate(input.stayDate) === null) return { status: "invalid-date", campaign: campaign };
+    const days = daysBetween(input.today, input.stayDate);
+    if (days < 0) return { status: "invalid-date", campaign: campaign };
+
+    const adultRate = config.baseRates[input.roomType][input.meal];
+    const childPoints = toBasisPoints(config.childDiscount.rate);
+    const childRate = discounted(adultRate, childPoints);
+    const items = [{
+      label: input.children > 0 ? "基本料金（大人）" : "基本料金",
+      detail: yen(adultRate) + " x " + input.adults + "人 x " + input.nights + "泊",
+      amount: adultRate * input.adults * input.nights
+    }];
+    if (input.children > 0) {
+      items.push({
+        label: "基本料金（子ども）",
+        detail: yen(childRate) + " x " + input.children + "人 x " + input.nights + "泊",
+        amount: childRate * input.children * input.nights
+      });
+    }
+
+    // 人数の割引: 大人だけで数え、対象の人数分の基本料金から引く
+    const group = config.groupDiscount;
+    const extraAdults = Math.max(0, input.adults - group.fromPerson + 1);
+    const groupPerNight = cut(adultRate * extraAdults, toBasisPoints(group.rate));
+    if (groupPerNight > 0) {
+      items.push({
+        label: group.fromPerson + "人目以降の割引",
+        detail: "大人" + extraAdults + "人分の基本料金から " + percent(group.rate) + "引き",
+        amount: -groupPerNight * input.nights
+      });
+    }
+
+    // 連泊の割引: 子どもと人数の割引を反映した、全員の1泊分から引く
+    const longStay = config.longStayDiscount;
+    const extraNights = Math.max(0, input.nights - longStay.fromNight + 1);
+    const perNight = adultRate * input.adults + childRate * input.children - groupPerNight;
+    const longStayCut = cut(perNight * extraNights, toBasisPoints(longStay.rate));
+    if (longStayCut > 0) {
+      items.push({
+        label: longStay.fromNight + "泊目以降の割引",
+        detail: extraNights + "泊分の基本料金から " + percent(longStay.rate) + "引き",
+        amount: -longStayCut
+      });
+    }
+
+    const peakNights = new Map();
+    for (let i = 0; i < input.nights; i += 1) {
+      const season = pickActive(config.peakSeasons, addDays(input.stayDate, i), "surcharge");
+      if (season !== null) peakNights.set(season, (peakNights.get(season) || 0) + 1);
+    }
+    peakNights.forEach(function (nights, season) {
+      const childSurcharge = discounted(season.surcharge, childPoints);
+      const adultText = yen(season.surcharge) + " x " + input.adults + "人";
+      items.push({
+        label: "繁忙期の加算（" + season.label + "）",
+        detail: input.children > 0
+          ? "（大人 " + adultText + " + 子ども " + yen(childSurcharge) + " x " + input.children + "人）x " + nights + "泊"
+          : adultText + " x " + nights + "泊",
+        amount: (season.surcharge * input.adults + childSurcharge * input.children) * nights
+      });
+    });
+    const regularTotal = items.reduce(function (sum, item) { return sum + item.amount; }, 0);
+
+    const result = {
+      status: "closed",
+      campaign: campaign,
+      regular: { total: regularTotal, items: items.concat(noteItems(config.plans.regular)) },
+      early: null,
+      diff: null
+    };
+
+    // 段階は日数の大きい順に並んでいるので、最初に条件を満たしたものを使う
+    const tier = config.earlyTiers.find(function (t) { return days >= t.daysBefore; });
+    if (!tier) return result;
+
+    const tierPoints = toBasisPoints(tier.rate);
+    const tierTotal = discounted(regularTotal, tierPoints);
+    const earlyItems = items.concat([{
+      label: "早割 " + percent(tier.rate) + "引き",
+      detail: "宿泊日の" + tier.daysBefore + "日前までの予約",
+      amount: tierTotal - regularTotal
+    }]);
+    let earlyTotal = tierTotal;
+    if (campaign !== null) {
+      earlyTotal = discounted(regularTotal, tierPoints + toBasisPoints(campaign.extraRate));
+      earlyItems.push({
+        label: campaign.name,
+        detail: "さらに " + percent(campaign.extraRate) + "引き",
+        amount: earlyTotal - tierTotal
+      });
+    }
+    result.status = "compared";
+    result.early = { total: earlyTotal, items: earlyItems.concat(noteItems(config.plans.early)) };
+    result.diff = regularTotal - earlyTotal;
+    return result;
+  }
+
+  // 割引の説明を設定から作る。設定を変えれば説明も変わる
+  function describeRules(config, today) {
+    function notEnded(period) { return daysBetween(today, period.end) >= 0; }
+    const early = [{
+      title: "早割",
+      text: "宿泊日の" + config.earlyTiers.map(function (t) {
+        return t.daysBefore + "日前までの予約で" + percent(t.rate) + "引き";
+      }).join("、") + "。それより後は受付終了"
+    }].concat(config.campaigns.filter(notEnded).map(function (c) {
+      return { title: c.name, text: formatRange(c) + "に予約すると、早割の割引率に" + percent(c.extraRate) + "を上乗せ" };
+    }));
+
+    const both = [];
+    const group = config.groupDiscount;
+    const longStay = config.longStayDiscount;
+    if (config.childDiscount.rate > 0) {
+      both.push({ title: "子ども", text: "大人の料金の" + percent(config.childDiscount.rate) + "引き（繁忙期の加算も同じ）" });
+    }
+    if (group.rate > 0) {
+      both.push({ title: group.fromPerson + "人目以降", text: "大人の" + group.fromPerson + "人目から、基本料金を" + percent(group.rate) + "引き" });
+    }
+    if (longStay.rate > 0) {
+      both.push({ title: longStay.fromNight + "泊目以降", text: longStay.fromNight + "泊目から、全員の基本料金を" + percent(longStay.rate) + "引き" });
+    }
+    const peak = config.peakSeasons.filter(notEnded).map(function (s) {
+      return { title: s.label, text: formatRange(s) + "の宿泊は、大人1人1泊につき" + yen(s.surcharge) + "を加算" };
+    });
+    return [
+      { heading: config.plans.early.label + "だけの割引", rules: early },
+      { heading: "両方のプランに共通の割引", rules: both },
+      { heading: "繁忙期の加算（両方のプランに共通）", rules: peak }
+    ].filter(function (g) { return g.rules.length > 0; });
+  }
+
+  // 設定の誤りを文章の配列で返す。空の配列なら正しい
+  function validateConfig(config) {
+    const errors = [];
+    function check(ok, message) { if (!ok) errors.push(message); return ok; }
+    function isObject(v) { return v === null ? false : typeof v === "object" ? !Array.isArray(v) : false; }
+    function isText(v) { return typeof v === "string" ? v.trim() !== "" : false; }
+    function isCount(v) { return Number.isInteger(v) ? v >= 0 : false; }
+    function isRate(v) { return Number.isFinite(v) ? (v >= 0 ? v <= 1 : false) : false; }
+    // 配列の中身を1件ずつ調べる
+    function each(key, required, fn) {
+      const list = config[key];
+      if (!check(Array.isArray(list), key + " は配列 [ ] で書いてください")) return [];
+      if (required) check(list.length > 0, key + " は1件以上必要です");
+      return list.filter(function (item, i) {
+        const at = key + " の" + (i + 1) + "件目";
+        if (!check(isObject(item), at + " の形が正しくありません")) return false;
+        fn(item, at, i);
+        return true;
+      });
+    }
+    function checkPeriod(item, at) {
+      const start = parseDate(item.start);
+      const end = parseDate(item.end);
+      const okStart = check(start !== null, at + ": start は 2027-01-31 の形の実在する日付にしてください");
+      const okEnd = check(end !== null, at + ": end は 2027-01-31 の形の実在する日付にしてください");
+      if (okStart ? okEnd : false) check(start <= end, at + ": end が start より前です");
+    }
+
+    if (!check(isObject(config), "設定（EBC_CONFIG）を読み込めません。カンマや括弧の抜けがないか確かめてください")) return errors;
+    check(parseDate(config.updatedAt) !== null, "updatedAt は 2027-01-31 の形の実在する日付にしてください");
+
+    const options = ["roomTypes", "meals"].map(function (key) {
+      const ids = [];
+      return each(key, true, function (item, at) {
+        check(isText(item.id), at + ": id がありません");
+        check(isText(item.label), at + ": label がありません");
+        check(!ids.includes(item.id), at + ": id が重複しています");
+        ids.push(item.id);
+      });
+    });
+    if (check(isObject(config.baseRates), "baseRates がありません")) {
+      options[0].forEach(function (room) {
+        const rates = config.baseRates[room.id];
+        if (!check(isObject(rates), "baseRates に " + room.id + " がありません")) return;
+        options[1].forEach(function (meal) {
+          check(isCount(rates[meal.id]), "baseRates の " + room.id + " / " + meal.id + " は0以上の整数にしてください");
+        });
+      });
+    }
+
+    [["childDiscount", null], ["groupDiscount", "fromPerson"], ["longStayDiscount", "fromNight"]].forEach(function (pair) {
+      const item = config[pair[0]];
+      if (!check(isObject(item), pair[0] + " がありません")) return;
+      check(isRate(item.rate), pair[0] + ": rate は0から1の数値にしてください（10% は 0.10）");
+      if (pair[1] !== null) check(isCount(item[pair[1]]) ? item[pair[1]] > 0 : false, pair[0] + ": " + pair[1] + " は1以上の整数にしてください");
+    });
+
+    let previous = Infinity;
+    let maxTier = 0;
+    each("earlyTiers", true, function (tier, at) {
+      check(isCount(tier.daysBefore), at + ": daysBefore は0以上の整数にしてください");
+      check(tier.daysBefore < previous, at + ": daysBefore は日数の大きい順に並べてください");
+      previous = tier.daysBefore;
+      if (check(isRate(tier.rate), at + ": rate は0から1の数値にしてください（20% は 0.20）")) maxTier = Math.max(maxTier, tier.rate);
+    });
+    each("peakSeasons", false, function (season, at) {
+      check(isText(season.label), at + ": label がありません");
+      check(isCount(season.surcharge), at + ": surcharge は0以上の整数にしてください");
+      checkPeriod(season, at);
+    });
+    each("campaigns", false, function (campaign, at) {
+      check(isText(campaign.name), at + ": name がありません");
+      checkPeriod(campaign, at);
+      if (check(isRate(campaign.extraRate), at + ": extraRate は0から1の数値にしてください（5% は 0.05）")) {
+        check(toBasisPoints(maxTier) + toBasisPoints(campaign.extraRate) <= 10000, at + ": 早割と合わせた割引率が100%を超えます");
+      }
+    });
+
+    if (check(isObject(config.plans), "plans がありません")) {
+      ["early", "regular"].forEach(function (key) {
+        const plan = config.plans[key];
+        if (!check(isObject(plan), "plans に " + key + " がありません")) return;
+        check(isText(plan.label), "plans." + key + ": label がありません");
+        check(isText(plan.url), "plans." + key + ": url がありません");
+        check(Array.isArray(plan.notes) ? plan.notes.every(isText) : false, "plans." + key + ": notes は文字の配列にしてください");
+      });
+    }
+    return errors;
+  }
+  // === 計算ここまで ===
+
+  const root = document.currentScript.previousElementSibling;
+  const config = root.ebcConfig;
+  const errors = validateConfig(config);
+  if (errors.length > 0) {
+    // 「準備中」の表示は最初から出ているので、そのまま残す
+    console.error("[早割比較計算機] 設定に誤りがあります:\n- " + errors.join("\n- "));
+    return;
+  }
+
+  // 同じページに2つ以上置いても選択が混ざらないように、番号を付ける
+  const instance = document.querySelectorAll(".ebc").length;
+  function counts(list) { return list.map(function (n) { return { id: n, label: String(n) }; }); }
+  const state = {
+    stayDate: addDays(todayInJst(new Date()), 45),
+    roomType: config.roomTypes[0].id,
+    meal: config.meals[0].id,
+    adults: 2,
+    children: 0,
+    nights: 1,
+    demoToday: null
+  };
+
+  function part(name) { return root.querySelector('[data-ebc="' + name + '"]'); }
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function formatPeriod(c) {
+    return c.name + "（" + formatRange(c) + "）";
+  }
+
+  function currentToday() {
+    return state.demoToday || todayInJst(new Date());
+  }
+
+  function buildOptions(key, options) {
+    options.forEach(function (option) {
+      const label = el("label", "ebc-option");
+      const radio = el("input", "ebc-radio");
+      radio.type = "radio";
+      radio.name = "ebc-" + instance + "-" + key;
+      radio.checked = option.id === state[key];
+      radio.addEventListener("change", function () { state[key] = option.id; render(); });
+      label.append(radio, el("span", "ebc-option-text", option.label));
+      part(key).append(label);
+    });
+  }
+
+  function buildPlan(plan, data, isBest) {
+    const card = el("section", isBest ? "ebc-plan ebc-plan-best" : "ebc-plan");
+    const head = el("div", "ebc-plan-head");
+    head.append(el("h3", "ebc-plan-name", plan.label));
+    if (isBest) head.append(el("span", "ebc-badge", "お得"));
+    card.append(head);
+    if (data === null) {
+      card.append(el("p", "ebc-closed", "早割の受付は終了しています"));
+      return card;
+    }
+    card.append(el("p", "ebc-total", yen(data.total)));
+    const list = el("ul", "ebc-items");
+    data.items.forEach(function (item) {
+      const row = el("li", "ebc-item");
+      const name = el("span", "ebc-item-name", item.label);
+      if (item.detail) name.append(el("span", "ebc-item-detail", item.detail));
+      row.append(name);
+      if (item.amount !== undefined) row.append(el("span", "ebc-item-amount", yen(item.amount)));
+      list.append(row);
+    });
+    const book = el("a", "ebc-book", plan.label + "で予約する");
+    book.href = plan.url;
+    // リンク先がダミー（#）のときは、ページの先頭に飛ばないようにする
+    if (plan.url === "#") book.addEventListener("click", function (e) { e.preventDefault(); });
+    card.append(list, book);
+    return card;
+  }
+
+  // 一言を、文字と強調する金額に分けて返す
+  function summaryParts(result) {
+    if (result.status === "invalid-date") return ["宿泊日を選び直してください"];
+    if (result.status === "closed") {
+      const last = config.earlyTiers[config.earlyTiers.length - 1];
+      return ["早割は宿泊日の" + last.daysBefore + "日前までの受付です"];
+    }
+    if (result.diff === 0) return ["どちらも同じ料金です"];
+    return ["今予約すると、" + config.plans.regular.label + "より ", el("strong", "ebc-saving", yen(result.diff)), " お得です"];
+  }
+
+  function render() {
+    const result = calculate(config, {
+      today: currentToday(), stayDate: state.stayDate, roomType: state.roomType,
+      meal: state.meal, adults: state.adults, children: state.children, nights: state.nights
+    });
+    part("booking").textContent = describeBooking(currentToday(), state.stayDate);
+    const campaign = root.querySelector(".ebc-campaign");
+    campaign.hidden = result.campaign === null;
+    campaign.textContent = result.campaign === null ? "" : "開催中: " + formatPeriod(result.campaign);
+    const summary = root.querySelector(".ebc-summary");
+    summary.replaceChildren.apply(summary, summaryParts(result));
+    const plans = root.querySelector(".ebc-plans");
+    plans.replaceChildren();
+    if (result.status === "invalid-date") return;
+    plans.append(
+      buildPlan(config.plans.early, result.early, result.diff > 0),
+      buildPlan(config.plans.regular, result.regular, false)
+    );
+  }
+
+  function renderRules() {
+    part("rules").replaceChildren();
+    describeRules(config, currentToday()).forEach(function (group) {
+      const list = el("ul", "ebc-rules");
+      group.rules.forEach(function (rule) {
+        const row = el("li", "ebc-rule");
+        row.append(el("span", "ebc-rule-title", rule.title), rule.text);
+        list.append(row);
+      });
+      part("rules").append(el("h4", "ebc-rules-heading", group.heading), list);
+    });
+  }
+
+  const dialog = root.querySelector(".ebc-dialog");
+  part("rulesOpen").addEventListener("click", function () { renderRules(); dialog.showModal(); dialog.scrollTop = 0; });
+  part("rulesClose").addEventListener("click", function () { dialog.close(); });
+  // 外側の暗い部分を押しても閉じる（中身は dialog の内側の余白も含めて対象外にする）
+  dialog.addEventListener("click", function (e) {
+    const box = dialog.getBoundingClientRect();
+    const inX = e.clientX >= box.left ? e.clientX <= box.right : false;
+    const inY = e.clientY >= box.top ? e.clientY <= box.bottom : false;
+    if (e.target === dialog) { if (!(inX ? inY : false)) dialog.close(); }
+  });
+
+  buildOptions("roomType", config.roomTypes);
+  buildOptions("meal", config.meals);
+  buildOptions("adults", counts([1, 2, 3, 4]));
+  buildOptions("children", counts([0, 1, 2]));
+  buildOptions("nights", counts([1, 2, 3, 4]));
+  part("updatedAt").textContent = formatDate(config.updatedAt) + "時点";
+  part("stayDate").value = state.stayDate;
+  part("stayDate").addEventListener("input", function (e) { state.stayDate = e.target.value; render(); });
+
+  // デモ用の欄は、HTML を削除すればこの処理も動かない
+  const demoToday = part("demoToday");
+  if (demoToday !== null) {
+    demoToday.value = currentToday();
+    demoToday.addEventListener("input", function () { state.demoToday = demoToday.value || null; render(); });
+    part("demoReset").addEventListener("click", function () {
+      state.demoToday = null;
+      demoToday.value = currentToday();
+      render();
+    });
+    if (config.campaigns.length > 0) part("demoHint").textContent = "例: " + config.campaigns.map(formatPeriod).join("、");
+  }
+
+  render();
+  root.querySelector(".ebc-unavailable").hidden = true;
+  root.querySelector(".ebc-app").hidden = false;
+})();
+</script>
+<!-- ▲▲▲ WordPress のカスタムHTMLブロックには、ここまで貼り付ける ▲▲▲ -->
+</main>
+</body>
+</html>
