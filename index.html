@@ -68,75 +68,82 @@
   };
   // ================= 設定欄はここまで =================
 
-  document.currentScript.closest(".ebc").ebcConfig = EBC_CONFIG;
+  // 計算機に設定を渡す。高速化プラグインなどで script が移動されて元の場所が分からないときは、
+  // まだ起動も設定もされていない計算機を上から順に探す
+  const script = document.currentScript;
+  const own = script ? script.closest(".ebc") : null;
+  const root = own || Array.from(document.querySelectorAll(".ebc:not([data-ebc-state])")).find(function (r) { return !r.ebcConfig; });
+  if (root) root.ebcConfig = EBC_CONFIG;
 })();
 </script>
 <style>
-.ebc { container: ebc / inline-size; box-sizing: border-box; width: 100%; color: #3b2f2a; font-family: system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", sans-serif; font-size: 16px; line-height: 1.6; text-align: left; }
-.ebc *, .ebc *::before, .ebc *::after { box-sizing: border-box; }
-.ebc [hidden] { display: none !important; }
-.ebc .ebc-panel { padding: 24px 16px; border: 0; border-radius: 12px; background: #fff; }
-.ebc .ebc-unavailable { margin: 0; padding: 32px 16px; border: 1px solid #f0dfc8; border-radius: 12px; background: #fff; text-align: center; }
-.ebc .ebc-head { margin: 0 0 20px; }
-.ebc .ebc-hotel { margin: 0; color: #6f5a4e; font-size: 14px; }
-.ebc .ebc-title { margin: 0; padding: 0; border: 0; background: none; color: #3b2f2a; font-size: 22px; font-weight: 700; line-height: 1.4; }
-.ebc .ebc-campaign { margin: -12px 0 20px; color: #8a4600; font-size: 14px; font-weight: 700; }
-.ebc .ebc-form { display: grid; gap: 16px; }
-.ebc .ebc-field { display: block; min-width: 0; margin: 0; padding: 0; border: 0; background: none; text-transform: none; }
-.ebc .ebc-label { display: block; float: none; width: auto; margin: 0 0 6px; padding: 0; border: 0; background: none; color: #3b2f2a; font-size: 14px; font-weight: 700; text-transform: none; }
-.ebc .ebc-date { display: block; width: 100%; min-width: 0; max-width: 100%; height: 48px; margin: 0; padding: 0 12px; border: 1px solid #d5c5b1; border-radius: 8px; background: #fff; color: #3b2f2a; font: inherit; -webkit-appearance: none; appearance: none; }
-.ebc .ebc-date:focus { border-color: #2ba9da; outline: 0; box-shadow: 0 0 0 1px #2ba9da; }
-.ebc .ebc-booking { margin: 6px 0 0; color: #6f5a4e; font-size: 13px; }
-.ebc .ebc-options { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
-.ebc .ebc-option { position: relative; display: block; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
-.ebc .ebc-radio { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.ebc .ebc-option-text { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 4px; border: 1px solid #d5c5b1; border-radius: 8px; background: #fff; color: #3b2f2a; font-size: 16px; font-weight: 400; }
-.ebc .ebc-radio:checked + .ebc-option-text { border-color: #2ba9da; background: #6fd0f2; color: #0b3d54; font-weight: 700; }
-.ebc .ebc-radio:focus-visible + .ebc-option-text, .ebc .ebc-book:focus-visible, .ebc .ebc-button:focus-visible, .ebc .ebc-link:focus-visible { outline: 3px solid #0b3d54; outline-offset: 2px; }
-.ebc .ebc-summary { margin: 24px 0 8px; padding: 12px; border-radius: 8px; background: #fff9d9; color: #3b2f2a; font-size: 17px; font-weight: 700; line-height: 1.5; text-align: center; }
-.ebc .ebc-saving { display: inline-block; margin: 0 4px; color: #0a6e99; font-size: 34px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.ebc .ebc-plans { display: grid; gap: 16px; }
-.ebc .ebc-plan { display: flex; flex-direction: column; min-width: 0; padding: 16px; border: 1px solid #eadfce; border-radius: 12px; background: #fff; }
-.ebc .ebc-plan-best { border-color: #ff9466; }
-.ebc .ebc-plan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
-.ebc .ebc-plan-name { margin: 0; padding: 0; border: 0; background: none; color: #3b2f2a; font-size: 17px; font-weight: 700; line-height: 1.4; }
-.ebc .ebc-badge { flex: none; color: #c93a14; font-size: 14px; font-weight: 700; }
-.ebc .ebc-total { margin: 4px 0 12px; color: #3b2f2a; font-size: 30px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
-.ebc .ebc-closed { margin: 12px 0; font-weight: 700; }
-.ebc .ebc-items { flex: 1; margin: 0 0 16px; padding: 0; list-style: none; }
-.ebc .ebc-item { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 4px 0; border: 0; font-size: 14px; list-style: none; }
-.ebc .ebc-item-detail { display: block; color: #6f5a4e; font-size: 12px; }
-.ebc .ebc-item-amount { flex: none; font-variant-numeric: tabular-nums; }
-.ebc .ebc-book { display: block; padding: 12px; border: 1px solid #2ba9da; border-radius: 8px; background: #fff; color: #0a6e99; font-size: 16px; font-weight: 700; text-align: center; text-decoration: none; }
-.ebc .ebc-plan-best .ebc-book { border-color: #ff9466; background: #ff9466; color: #4a1c08; }
-.ebc .ebc-notes { margin: 16px 0 0; padding: 0; color: #6f5a4e; font-size: 13px; list-style: none; }
-.ebc .ebc-note { margin: 0; padding: 0; list-style: none; }
-.ebc .ebc-demo { margin: 16px 0 0; padding: 16px; border: 0; background: none; }
-.ebc .ebc-demo-help { margin: 8px 0; color: #6f5a4e; font-size: 13px; }
-.ebc .ebc-button { min-height: 44px; margin: 0; padding: 0 16px; border: 1px solid #d5c5b1; border-radius: 8px; background: #fff; color: #3b2f2a; font: inherit; font-size: 14px; cursor: pointer; }
-.ebc .ebc-rules-open { margin: 0 0 16px; text-align: center; }
-.ebc .ebc-link { min-height: 44px; margin: 0; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: #0a6e99; font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.ebc .ebc-dialog { width: calc(100% - 32px); max-width: 560px; max-height: calc(100vh - 48px); margin: auto; padding: 0 20px 20px; overflow: auto; overscroll-behavior: contain; border: 0; border-radius: 12px; background: #fff; color: #3b2f2a; }
-.ebc .ebc-dialog::backdrop { background: rgba(59, 47, 42, 0.5); }
-.ebc .ebc-dialog-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; background: #fff; }
-.ebc .ebc-dialog-title { margin: 0; padding: 0; border: 0; background: none; color: #3b2f2a; font-size: 19px; font-weight: 700; line-height: 1.4; }
-.ebc .ebc-rules-heading { margin: 16px 0 4px; padding: 0; border: 0; background: none; color: #0a6e99; font-size: 14px; font-weight: 700; line-height: 1.6; }
-.ebc .ebc-rules { margin: 0; padding: 0; list-style: none; }
-.ebc .ebc-rule { margin: 0; padding: 4px 0; border: 0; font-size: 14px; list-style: none; }
-.ebc .ebc-rule-title { display: block; font-weight: 700; }
-.ebc .ebc-rules-note { margin: 12px 0 0; color: #6f5a4e; font-size: 13px; }
-.ebc .ebc-date, .ebc .ebc-option-text, .ebc .ebc-book, .ebc .ebc-button { transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s; }
+/* .ebc を3つ重ねているのは、テーマの CSS（.single .entry-content h2 など）より優先させるため */
+.ebc.ebc.ebc { container: ebc / inline-size; box-sizing: border-box; width: 100%; color: #3b2f2a; font-family: system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", sans-serif; font-size: 16px; line-height: 1.6; text-align: left; }
+.ebc.ebc.ebc *, .ebc.ebc.ebc *::before, .ebc.ebc.ebc *::after { box-sizing: border-box; }
+.ebc.ebc.ebc *::before, .ebc.ebc.ebc *::after { content: none !important; }
+.ebc.ebc.ebc [hidden] { display: none !important; }
+.ebc.ebc.ebc .ebc-panel { padding: 24px 16px; border: 0; border-radius: 12px; background: #fff; }
+.ebc.ebc.ebc .ebc-unavailable { margin: 0; padding: 32px 16px; border: 1px solid #f0dfc8; border-radius: 12px; background: #fff; text-align: center; }
+.ebc.ebc.ebc .ebc-head { margin: 0 0 20px; }
+.ebc.ebc.ebc .ebc-hotel { margin: 0; color: #6f5a4e; font-size: 14px; }
+.ebc.ebc.ebc .ebc-title { margin: 0; padding: 0; border: 0; background: none; color: #3b2f2a; font-size: 22px; font-weight: 700; line-height: 1.4; }
+.ebc.ebc.ebc .ebc-campaign { margin: -12px 0 20px; color: #8a4600; font-size: 14px; font-weight: 700; }
+.ebc.ebc.ebc .ebc-form { display: grid; gap: 16px; }
+.ebc.ebc.ebc .ebc-field { display: block; min-width: 0; margin: 0; padding: 0; border: 0; background: none; text-transform: none; }
+.ebc.ebc.ebc .ebc-label { display: block; float: none; width: auto; margin: 0 0 6px; padding: 0; border: 0; background: none; color: #3b2f2a; font-size: 14px; font-weight: 700; text-transform: none; }
+.ebc.ebc.ebc .ebc-date { display: block; width: 100%; min-width: 0; max-width: 100%; height: 48px; margin: 0; padding: 0 12px; border: 1px solid #d5c5b1; border-radius: 8px; background: #fff; color: #3b2f2a; font: inherit; -webkit-appearance: none; appearance: none; }
+.ebc.ebc.ebc .ebc-date:focus { border-color: #2ba9da; outline: 0; box-shadow: 0 0 0 1px #2ba9da; }
+.ebc.ebc.ebc .ebc-booking { margin: 6px 0 0; color: #6f5a4e; font-size: 13px; }
+.ebc.ebc.ebc .ebc-options { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.ebc.ebc.ebc .ebc-option { position: relative; display: block; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.ebc.ebc.ebc .ebc-radio { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ebc.ebc.ebc .ebc-option-text { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 4px; border: 1px solid #d5c5b1; border-radius: 8px; background: #fff; color: #3b2f2a; font-size: 16px; font-weight: 400; }
+.ebc.ebc.ebc .ebc-radio:checked + .ebc-option-text { border-color: #2ba9da; background: #6fd0f2; color: #0b3d54; font-weight: 700; }
+.ebc.ebc.ebc .ebc-radio:focus-visible + .ebc-option-text, .ebc.ebc.ebc .ebc-book:focus-visible, .ebc.ebc.ebc .ebc-button:focus-visible, .ebc.ebc.ebc .ebc-link:focus-visible { outline: 3px solid #0b3d54; outline-offset: 2px; }
+.ebc.ebc.ebc .ebc-summary { margin: 24px 0 8px; padding: 12px; border-radius: 8px; background: #fff9d9; color: #3b2f2a; font-size: 17px; font-weight: 700; line-height: 1.5; text-align: center; }
+.ebc.ebc.ebc .ebc-saving { display: inline-block; margin: 0 4px; color: #0a6e99; font-size: 34px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ebc.ebc.ebc .ebc-plans { display: grid; gap: 16px; }
+.ebc.ebc.ebc .ebc-plan { display: flex; flex-direction: column; min-width: 0; padding: 16px; border: 1px solid #eadfce; border-radius: 12px; background: #fff; }
+.ebc.ebc.ebc .ebc-plan-best { border-color: #ff9466; }
+.ebc.ebc.ebc .ebc-plan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+.ebc.ebc.ebc .ebc-plan-name { margin: 0; padding: 0; border: 0; background: none; color: #3b2f2a; font-size: 17px; font-weight: 700; line-height: 1.4; }
+.ebc.ebc.ebc .ebc-badge { flex: none; color: #c93a14; font-size: 14px; font-weight: 700; }
+.ebc.ebc.ebc .ebc-total { margin: 4px 0 12px; color: #3b2f2a; font-size: 30px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.ebc.ebc.ebc .ebc-closed { margin: 12px 0; font-weight: 700; }
+.ebc.ebc.ebc .ebc-items { flex: 1; margin: 0 0 16px; padding: 0; list-style: none; }
+.ebc.ebc.ebc .ebc-item { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 4px 0; border: 0; font-size: 14px; list-style: none; }
+.ebc.ebc.ebc .ebc-item-detail { display: block; color: #6f5a4e; font-size: 12px; }
+.ebc.ebc.ebc .ebc-item-amount { flex: none; font-variant-numeric: tabular-nums; }
+.ebc.ebc.ebc .ebc-book { display: block; padding: 12px; border: 1px solid #2ba9da; border-radius: 8px; background: #fff; color: #0a6e99; font-size: 16px; font-weight: 700; text-align: center; text-decoration: none; }
+.ebc.ebc.ebc .ebc-plan-best .ebc-book { border-color: #ff9466; background: #ff9466; color: #4a1c08; }
+.ebc.ebc.ebc .ebc-notes { margin: 16px 0 0; padding: 0; color: #6f5a4e; font-size: 13px; list-style: none; }
+.ebc.ebc.ebc .ebc-note { margin: 0; padding: 0; list-style: none; }
+.ebc.ebc.ebc .ebc-demo { margin: 16px 0 0; padding: 16px; border: 0; background: none; }
+.ebc.ebc.ebc .ebc-demo-help { margin: 8px 0; color: #6f5a4e; font-size: 13px; }
+.ebc.ebc.ebc .ebc-button { min-height: 44px; margin: 0; padding: 0 16px; border: 1px solid #d5c5b1; border-radius: 8px; background: #fff; color: #3b2f2a; font: inherit; font-size: 14px; cursor: pointer; }
+.ebc.ebc.ebc .ebc-rules-open { margin: 0 0 16px; text-align: center; }
+.ebc.ebc.ebc .ebc-link { min-height: 44px; margin: 0; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: #0a6e99; font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ebc.ebc.ebc .ebc-dialog { width: calc(100% - 32px); max-width: 560px; max-height: calc(100vh - 48px); margin: auto; padding: 0 20px 20px; overflow: auto; overscroll-behavior: contain; border: 0; border-radius: 12px; background: #fff; color: #3b2f2a; }
+.ebc.ebc.ebc .ebc-dialog::backdrop { background: rgba(59, 47, 42, 0.5); }
+.ebc.ebc.ebc .ebc-dialog-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; background: #fff; }
+.ebc.ebc.ebc .ebc-dialog-title { margin: 0; padding: 0; border: 0; background: none; color: #3b2f2a; font-size: 19px; font-weight: 700; line-height: 1.4; }
+.ebc.ebc.ebc .ebc-rules-heading { margin: 16px 0 4px; padding: 0; border: 0; background: none; color: #0a6e99; font-size: 14px; font-weight: 700; line-height: 1.6; }
+.ebc.ebc.ebc .ebc-rules { margin: 0; padding: 0; list-style: none; }
+.ebc.ebc.ebc .ebc-rule { margin: 0; padding: 4px 0; border: 0; font-size: 14px; list-style: none; }
+.ebc.ebc.ebc .ebc-rule-title { display: block; font-weight: 700; }
+.ebc.ebc.ebc .ebc-rules-note { margin: 12px 0 0; color: #6f5a4e; font-size: 13px; }
+.ebc.ebc.ebc .ebc-date, .ebc.ebc.ebc .ebc-option-text, .ebc.ebc.ebc .ebc-book, .ebc.ebc.ebc .ebc-button { transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s; }
 /* マウスを使う端末だけ。スマホではタップ後に強調が残るため付けない */
 @media (hover: hover) {
-  .ebc .ebc-option:hover .ebc-radio:not(:checked) + .ebc-option-text, .ebc .ebc-button:hover, .ebc .ebc-book:hover { border-color: #2ba9da; background: #e0f5fd; color: #0b3d54; box-shadow: 0 0 0 1px #2ba9da; }
-  .ebc .ebc-date:hover { border-color: #2ba9da; box-shadow: 0 0 0 1px #2ba9da; }
-  .ebc .ebc-link:hover { background: #e0f5fd; }
-  .ebc .ebc-plan-best .ebc-book:hover { border-color: #e8652f; background: #ffab85; color: #4a1c08; box-shadow: 0 0 0 1px #e8652f; }
+  .ebc.ebc.ebc .ebc-option:hover .ebc-radio:not(:checked) + .ebc-option-text, .ebc.ebc.ebc .ebc-button:hover, .ebc.ebc.ebc .ebc-book:hover { border-color: #2ba9da; background: #e0f5fd; color: #0b3d54; box-shadow: 0 0 0 1px #2ba9da; }
+  .ebc.ebc.ebc .ebc-date:hover { border-color: #2ba9da; box-shadow: 0 0 0 1px #2ba9da; }
+  .ebc.ebc.ebc .ebc-link:hover { background: #e0f5fd; }
+  .ebc.ebc.ebc .ebc-plan-best .ebc-book:hover { border-color: #e8652f; background: #ffab85; color: #4a1c08; box-shadow: 0 0 0 1px #e8652f; }
 }
 @container ebc (min-width: 600px) {
-  .ebc .ebc-panel { padding: 32px; }
-  .ebc .ebc-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ebc .ebc-plans { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ebc.ebc.ebc .ebc-panel { padding: 32px; }
+  .ebc.ebc.ebc .ebc-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ebc.ebc.ebc .ebc-plans { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 </style>
 <p class="ebc-unavailable">ただいま準備中です</p>
@@ -488,19 +495,29 @@
     }
     return errors;
   }
+  // 起動する計算機を探す。script が移動されていなければ、すぐ前にある
+  function findRoot(doc) {
+    const waiting = ".ebc:not([data-ebc-state])";
+    const before = doc.currentScript ? doc.currentScript.previousElementSibling : null;
+    if (before ? before.matches(waiting) : false) return before;
+    const roots = Array.from(doc.querySelectorAll(waiting));
+    return roots.find(function (r) { return r.ebcConfig; }) || roots[0] || null;
+  }
   // === 計算ここまで ===
 
-  const root = document.currentScript.previousElementSibling;
+  const root = findRoot(document);
+  if (root === null) return;
   const config = root.ebcConfig;
   const errors = validateConfig(config);
+  root.setAttribute("data-ebc-state", errors.length > 0 ? "error" : "ready");
   if (errors.length > 0) {
     // 「準備中」の表示は最初から出ているので、そのまま残す
     console.error("[早割比較計算機] 設定に誤りがあります:\n- " + errors.join("\n- "));
     return;
   }
 
-  // 同じページに2つ以上置いても選択が混ざらないように、番号を付ける
-  const instance = document.querySelectorAll(".ebc").length;
+  // 同じページに2つ以上置いても選択が混ざらないように、起動した順の番号を付ける
+  const instance = document.querySelectorAll(".ebc[data-ebc-state]").length;
   function counts(list) { return list.map(function (n) { return { id: n, label: String(n) }; }); }
   const state = {
     stayDate: addDays(todayInJst(new Date()), 45),

@@ -15,7 +15,7 @@ function loadConfig() {
 }
 function loadLogic() {
   const m = scripts[1].match(/\/\/ === 計算ここから ===([\s\S]*?)\/\/ === 計算ここまで ===/);
-  return new Function(m[1] + "\nreturn { parseDate, addDays, daysBetween, todayInJst, calculate, describeBooking, describeRules, validateConfig };")();
+  return new Function(m[1] + "\nreturn { parseDate, addDays, daysBetween, todayInJst, calculate, describeBooking, describeRules, validateConfig, findRoot };")();
 }
 const L = loadLogic();
 const base = { today: "2026-12-22", stayDate: "2027-02-05", roomType: "japanese", meal: "none", adults: 2, children: 0, nights: 1 };
@@ -273,6 +273,47 @@ test("設定の検証: 誤りを見つける（例外は出さない）", () => 
     assert.ok(L.validateConfig(config).length > 0, name);
   }
   for (const v of [undefined, null, [], "x", {}]) assert.ok(L.validateConfig(v).length > 0);
+});
+
+// ページ内の計算機の代わり。state があれば起動済み
+const fakeRoot = (over = {}) => ({ matches: (s) => s === ".ebc:not([data-ebc-state])" ? !over.state : true, ...over });
+const fakeDocument = (roots, currentScript = null) => ({
+  currentScript,
+  querySelectorAll: () => roots.filter((r) => !r.state)
+});
+
+test("script の移動: 設定は、まだ設定のない計算機に上から順に渡す", () => {
+  const roots = [fakeRoot({ state: "ready" }), fakeRoot(), fakeRoot()];
+  const moved = { closest: () => null };
+  new Function("document", scripts[0])(fakeDocument(roots, moved));
+  assert.equal(roots[0].ebcConfig, undefined);
+  assert.ok(roots[1].ebcConfig);
+  assert.equal(roots[2].ebcConfig, undefined);
+  new Function("document", scripts[0])(fakeDocument(roots, null));
+  assert.ok(roots[2].ebcConfig);
+  // 計算機がないページでも例外を出さない
+  new Function("document", scripts[0])(fakeDocument([], null));
+});
+
+test("script の移動: 元の位置なら直前の計算機、移動後は設定のある計算機を選ぶ", () => {
+  const broken = fakeRoot();
+  const ready = fakeRoot({ ebcConfig: {} });
+  assert.equal(L.findRoot(fakeDocument([broken, ready], { previousElementSibling: broken })), broken);
+  assert.equal(L.findRoot(fakeDocument([broken, ready], null)), ready);
+  assert.equal(L.findRoot(fakeDocument([broken, ready], { previousElementSibling: null })), ready);
+  const footer = { matches: () => false };
+  assert.equal(L.findRoot(fakeDocument([broken, ready], { previousElementSibling: footer })), ready);
+  assert.equal(L.findRoot(fakeDocument([broken], null)), broken);
+  assert.equal(L.findRoot(fakeDocument([], null)), null);
+});
+
+test("貼り付け: テーマの CSS に負けない優先度にし、::before / ::after を打ち消す", () => {
+  const css = block.match(/<style>([\s\S]*?)<\/style>/)[1].replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const m of css.matchAll(/([^{}]+)\{/g)) {
+    if (m[1].trim().startsWith("@")) continue;
+    for (const s of m[1].split(",")) assert.match(s.trim(), /^\.ebc\.ebc\.ebc(?![\w-])/, s);
+  }
+  assert.match(css, /\*::before, [^{}]*\*::after \{ content: none !important; \}/);
 });
 
 test("貼り付け: CSS は .ebc の中だけに効き、クラスは ebc- で始まる", () => {
