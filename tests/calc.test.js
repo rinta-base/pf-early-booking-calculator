@@ -316,6 +316,12 @@ test("貼り付け: テーマの CSS に負けない優先度にし、::before /
   assert.match(css, /\*::before, [^{}]*\*::after \{ content: none !important; \}/);
 });
 
+test("日付欄: iOS で日付が上に寄らないよう、grid で縦の中央にそろえる", () => {
+  const rule = block.match(/\.ebc-date \{([^}]*)\}/)[1];
+  assert.match(rule, /display: grid;/);
+  assert.match(rule, /align-items: center;/);
+});
+
 test("貼り付け: CSS は .ebc の中だけに効き、クラスは ebc- で始まる", () => {
   const css = block.match(/<style>([\s\S]*?)<\/style>/)[1].replace(/\/\*[\s\S]*?\*\//g, "");
   for (const m of css.matchAll(/([^{}]+)\{/g)) {

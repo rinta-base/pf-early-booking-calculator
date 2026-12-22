@@ -91,7 +91,9 @@
 .ebc.ebc.ebc .ebc-form { display: grid; gap: 16px; }
 .ebc.ebc.ebc .ebc-field { display: block; min-width: 0; margin: 0; padding: 0; border: 0; background: none; text-transform: none; }
 .ebc.ebc.ebc .ebc-label { display: block; float: none; width: auto; margin: 0 0 6px; padding: 0; border: 0; background: none; color: #3b2f2a; font-size: 14px; font-weight: 700; text-transform: none; }
-.ebc.ebc.ebc .ebc-date { display: block; width: 100%; min-width: 0; max-width: 100%; height: 48px; margin: 0; padding: 0 12px; border: 1px solid #d5c5b1; border-radius: 8px; background: #fff; color: #3b2f2a; font: inherit; -webkit-appearance: none; appearance: none; }
+/* iOS は display を block にすると日付が上に寄るため、grid で縦の中央にそろえる（flex だと PC のアイコンが右端から動く） */
+.ebc.ebc.ebc .ebc-date { display: grid; align-items: center; width: 100%; min-width: 0; max-width: 100%; height: 48px; margin: 0; padding: 0 12px; border: 1px solid #d5c5b1; border-radius: 8px; background: #fff; color: #3b2f2a; font: inherit; -webkit-appearance: none; appearance: none; }
+.ebc.ebc.ebc .ebc-date::-webkit-date-and-time-value { text-align: left; }
 .ebc.ebc.ebc .ebc-date:focus { border-color: #2ba9da; outline: 0; box-shadow: 0 0 0 1px #2ba9da; }
 .ebc.ebc.ebc .ebc-booking { margin: 6px 0 0; color: #6f5a4e; font-size: 13px; }
 .ebc.ebc.ebc .ebc-options { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
